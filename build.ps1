@@ -37,6 +37,9 @@ foreach ($f in $files){
   git apply --ignore-whitespace $f.FullName
 }
 
+# Use the same Temporal crate as the C++ headers from V8 DEPS.
+cargo build --manifest-path ../temporal/Cargo.toml --locked --release --target-dir out/temporal
+
 # Write args.gn directly to avoid PowerShell quote-stripping issues
 New-Item -ItemType Directory -Force -Path "out\release" | Out-Null
 @'
@@ -55,7 +58,9 @@ v8_expose_symbols = true
 v8_optimized_debug = false
 v8_enable_sandbox = false
 v8_enable_i18n_support = true
-v8_enable_temporal_support = false
+v8_enable_temporal_support = true
+# Keep Intl on bundled ICU, matching the other targets.
+v8_enable_ecma402_icu4x = false
 icu_use_data_file = false
 v8_enable_gdbjit = false
 v8_use_external_startup_data = false
@@ -91,8 +96,8 @@ Get-ChildItem -Path "include" -Directory | ForEach-Object {
 # Copy the patched wasm C API header
 Copy-Item -Path "third_party\wasm-api\wasm.h" -Destination "$DIST_DIR\include\wasm-c-api\wasm.h"
 
-# Copy the library (renamed from wee8.lib to v8.lib)
-Copy-Item -Path "out\release\obj\wee8.lib" -Destination "$DIST_DIR\lib\v8.lib"
+# MSVC also needs the 128-bit integer helpers in the Rust static library.
+lib.exe /NOLOGO "/OUT:$DIST_DIR\lib\v8.lib" out\release\obj\wee8.lib out\temporal\release\wee8_temporal.lib
 
 Write-Host "=== Distribution layout ==="
 Get-ChildItem -Recurse -File $DIST_DIR | ForEach-Object { Write-Host $_.FullName }

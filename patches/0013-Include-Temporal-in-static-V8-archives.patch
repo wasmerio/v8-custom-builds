@@ -1,0 +1,29 @@
+diff --git a/third_party/rust/temporal_capi/BUILD.gn b/third_party/rust/temporal_capi/BUILD.gn
+--- a/third_party/rust/temporal_capi/BUILD.gn
++++ b/third_party/rust/temporal_capi/BUILD.gn
+@@ -2,4 +2,6 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
++
++import("//build/config/rust.gni")
+
+ # v8 depends on temporal_capi, which may occasionally update in ways that
+@@ -27,9 +29,16 @@
+ # We also opportunistically have a public dependency on the `defines` `config`
+ # above.
+-group("temporal_capi") {
++source_set("temporal_capi") {
+   public_configs = [
+     ":temporal_capi_include_dirs",
+     ":temporal_capi_versioning_defines",
+   ]
+-  public_deps = [ "//third_party/rust/temporal_capi/v0_2:lib" ]
++  # GN passes rlibs to final links but omits them from a complete static
++  # library. Include the same implementation in mksnapshot and the archive.
++  if (is_win) {
++    # The package step also merges this library into v8.lib for MSVC.
++    libs = [ "//out/temporal/release/wee8_temporal.lib" ]
++  } else {
++    sources = [ "//out/temporal/$rust_abi_target.o" ]
++  }
+ }

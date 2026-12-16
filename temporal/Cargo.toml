@@ -1,0 +1,20 @@
+[package]
+name = "wee8_temporal"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+crate-type = ["staticlib"]
+
+# Use the implementation and C++ headers from the same V8 DEPS checkout.
+[dependencies.temporal_capi]
+path = "../v8/third_party/rust/chromium_crates_io/vendor/temporal_capi-v0_2"
+features = ["zoneinfo64"]
+
+# Emit a single object including the dependencies, without a second Rust std.
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

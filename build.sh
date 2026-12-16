@@ -48,6 +48,7 @@ if [ "$OS" = "linux" ] && [ "$ARCH" = "arm64" ]; then
 
   # Use the system libstdc++ ABI so Wasmer can link V8 alongside LLVM.
   # V8's bundled Linux Clang, metagen libclang, and Rust tools are x86-64 only.
+  # Temporal uses the host Cargo separately below.
   if [ -z "${CLANG_BASE_PATH:-}" ]; then
     CLANG_BIN=$(command -v clang)
     CLANG_BIN=$(realpath "$CLANG_BIN")
@@ -107,7 +108,20 @@ for patch in ../patches/*.patch; do
   git apply "$patch"
 done
 
-# Keep both Rust-backed integrations disabled. Intl still uses bundled ICU.
+# Build for mksnapshot on the host and, when cross-compiling, for the
+# target archive. Use the host Cargo even on ARM64 Linux, where Chromium's
+# own Rust toolchain cannot run.
+build_temporal() {
+  cargo rustc --manifest-path ../temporal/Cargo.toml --locked --release \
+    --target-dir out/temporal --target "$1" -- --emit=obj="$PWD/out/temporal/$1.o"
+}
+build_temporal "$(rustc -vV | sed -n 's/^host: //p')"
+case "$OS-$ARCH" in
+  android-arm64) build_temporal aarch64-linux-android ;;
+  ios-arm64) build_temporal aarch64-apple-ios ;;
+esac
+
+# Intl continues to use bundled ICU.
 if [ "$OS" == "ios" ]
 then
 gn gen out/release --args="is_debug=false \
@@ -134,7 +148,7 @@ gn gen out/release --args="is_debug=false \
   v8_enable_short_builtin_calls = true \
   v8_monolithic = true \
   v8_deprecation_warnings = false \
-  v8_enable_temporal_support = false \
+  v8_enable_temporal_support = true \
   v8_enable_ecma402_icu4x = false \
   ios_enable_code_signing = false \
   target_cpu=\"$ARCH\" \
@@ -172,7 +186,7 @@ gn gen out/release --args="is_debug=false \
   v8_enable_handle_zapping = false \
   v8_enable_pointer_compression = true \
   v8_deprecation_warnings = false \
-  v8_enable_temporal_support = false \
+  v8_enable_temporal_support = true \
   v8_enable_ecma402_icu4x = false \
   use_allocator_shim = false \
   use_partition_alloc_as_malloc = false \

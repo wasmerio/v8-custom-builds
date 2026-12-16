@@ -20,9 +20,11 @@ jobs:
             os: 'macos-15'
             native: true
           # - id: 'ios'
+          #   rust_target: aarch64-apple-ios
           #   os: 'darwin-aarch64'
           #   native: false
           - id: 'android'
+            rust_target: aarch64-linux-android
             os: 'ubuntu-22.04'
             native: false
           - id: 'windows-amd64'
@@ -42,6 +44,12 @@ jobs:
     steps:
       - name: Check out the code
         uses: actions/checkout@v6
+
+      - name: Install Rust for Temporal
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.95.0
+          targets: ${{ matrix.target.rust_target }}
 
       - name: Install dependencies on Ubuntu
         if: matrix.target.id == 'linux-amd64'
@@ -155,6 +163,29 @@ jobs:
           ./build.ps1 
         env: 
           DEPOT_TOOLS_WIN_TOOLCHAIN: 0
+
+      - name: Test native Temporal from the packaged archive
+        if: matrix.target.native && matrix.target.id != 'windows-amd64'
+        shell: bash
+        run: |
+          dist=v8/out/dist
+          libs=(-pthread)
+          if [[ $(uname -s) == Darwin ]]; then
+            libs+=(-framework CoreFoundation -framework Security)
+          else
+            libs+=(-ldl -latomic)
+          fi
+          c++ -std=c++20 -fno-rtti -DV8_COMPRESS_POINTERS -I"$dist/include" \
+            tests/temporal-smoke.cc "$dist/lib/libv8.a" "${libs[@]}" -o temporal-smoke
+          ./temporal-smoke
+
+      - name: Test native Temporal from the packaged archive (Windows)
+        if: matrix.target.id == 'windows-amd64'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cl.exe /nologo /std:c++20 /EHsc /MD /DV8_COMPRESS_POINTERS /Iv8/out/dist/include tests/temporal-smoke.cc v8/out/dist/lib/v8.lib winmm.lib dbghelp.lib advapi32.lib userenv.lib ws2_32.lib bcrypt.lib shlwapi.lib shell32.lib ole32.lib
+          .\temporal-smoke.exe
 
       - name: Zip
         if: matrix.target.id != 'windows-amd64'

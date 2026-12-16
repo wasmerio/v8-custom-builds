@@ -28,6 +28,19 @@
 
 > Go along your path, this is a dangerous place.
 
+## Native Temporal
+
+The packaged V8 library provides Temporal in a new context. Builds require
+Cargo and Rust (CI uses 1.95.0). For Android or iOS, install the target with
+`rustup target add aarch64-linux-android` or `rustup target add aarch64-apple-ios`.
+
+V8 supplies the C++ headers and the Rust `temporal_capi` crate. GN's static
+archive step omits Rust rlibs, so the build includes the implementation in
+the archive itself. Cross builds also need a host copy for `mksnapshot`.
+When updating V8, check the crate path and features against the new DEPS
+checkout and refresh `temporal/Cargo.lock` if needed. CI links
+`tests/temporal-smoke.cc` against the packaged archive on native targets.
+
 ## Linux AArch64
 
 Build in an AArch64 Linux environment with native Clang, LLVM tools,
