@@ -150,6 +150,10 @@ else
 # all allocations in the process serialize on one lock, and requests it
 # cannot serve abort instead of returning null. Windows already builds
 # without the shim (build.ps1).
+#
+# Each isolate group has its own 4 GiB pointer compression cage. Without the
+# shared cage V8 also turns the external code space off, and with it static
+# roots, which makes it slower, so ask for the external code space.
 gn gen out/release --args="is_debug=false \
   v8_symbol_level=0 \
   symbol_level = 0 \
@@ -171,6 +175,8 @@ gn gen out/release --args="is_debug=false \
   v8_enable_fast_mksnapshot = true \
   v8_enable_handle_zapping = false \
   v8_enable_pointer_compression = true \
+  v8_enable_pointer_compression_shared_cage = false \
+  v8_enable_external_code_space = true \
   v8_deprecation_warnings = false \
   v8_enable_temporal_support = false \
   v8_enable_ecma402_icu4x = false \
